@@ -1,0 +1,58 @@
+services:
+  # Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: mrapp-postgres
+    environment:
+      POSTGRES_DB: mrapp_test
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - mrapp-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Application
+  app:
+    build: .
+    container_name: mrapp-api
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/mrapp_test
+      JWT_SECRET: your-super-secret-jwt-key-change-this-in-production
+      JWT_EXPIRES_IN: 7d
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - mrapp-network
+    restart: unless-stopped
+    command: sh -c "npx prisma migrate deploy && npm start"
+
+  # Database GUI (optional)
+  adminer:
+    image: adminer
+    container_name: mrapp-adminer
+    restart: always
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres
+    networks:
+      - mrapp-network
+
+volumes:
+  postgres_data:
+
+networks:
+  mrapp-network:
